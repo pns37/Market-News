@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Market Intel</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=DM+Sans:wght@300;400;500;600&display=swap');
+  :root{--bg:#0a0a0b;--bg2:#111113;--bg3:#18181c;--bg4:#1f1f25;--border:rgba(255,255,255,0.07);--border2:rgba(255,255,255,0.13);--text:#f0f0f0;--muted:#888;--muted2:#555;--green:#00e676;--green-dim:rgba(0,230,118,0.12);--red:#ff5252;--red-dim:rgba(255,82,82,0.12);--amber:#ffd740;--amber-dim:rgba(255,215,64,0.1);--blue:#448aff;--blue-dim:rgba(68,138,255,0.12);--accent:#7c6aff;--accent-dim:rgba(124,106,255,0.12);--radius:10px;--radius-sm:6px;}
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;min-height:100vh;}
+  .app-shell{display:flex;height:100vh;overflow:hidden;}
+  .sidebar{width:220px;background:var(--bg2);border-right:1px solid var(--border);display:flex;flex-direction:column;flex-shrink:0;}
+  .sidebar-logo{padding:24px 20px 20px;border-bottom:1px solid var(--border);}
+  .logo-mark{font-family:'IBM Plex Mono',monospace;font-size:15px;font-weight:500;color:var(--text);letter-spacing:-0.02em;}
+  .logo-mark span{color:var(--accent);}
+  .logo-sub{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:0.12em;margin-top:3px;}
+  .nav{padding:12px 10px;flex:1;}
+  .nav-item{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:var(--radius-sm);cursor:pointer;font-size:13px;color:var(--muted);transition:all 0.15s;margin-bottom:2px;border:none;background:none;width:100%;text-align:left;font-family:'DM Sans',sans-serif;}
+  .nav-item svg{width:16px;height:16px;flex-shrink:0;opacity:0.6;}
+  .nav-item:hover{background:var(--bg3);color:var(--text);}
+  .nav-item:hover svg{opacity:1;}
+  .nav-item.active{background:var(--accent-dim);color:var(--text);font-weight:500;}
+  .nav-item.active svg{opacity:1;}
+  .sidebar-footer{padding:16px;border-top:1px solid var(--border);}
+  .status-dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green);animation:pulse 2s infinite;flex-shrink:0;}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:0.4}}
+  .status-dot.closed{background:var(--muted2);box-shadow:none;animation:none;}
+  .status-text{font-size:11px;color:var(--muted);}
+  .main{flex:1;overflow:hidden;display:flex;flex-direction:column;}
+  .topbar{padding:0 28px;height:56px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0;background:var(--bg2);}
+  .topbar-title{font-size:14px;font-weight:500;color:var(--text);}
+  .topbar-date{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted);}
+  .content{flex:1;overflow-y:auto;padding:28px;scrollbar-width:thin;scrollbar-color:var(--bg4) transparent;}
+  .content::-webkit-scrollbar{width:6px;}
+  .content::-webkit-scrollbar-thumb{background:var(--bg4);border-radius:3px;}
+  .panel{display:none;}.panel.active{display:block;}
+  .btn{display:inline-flex;align-items:center;gap:7px;padding:9px 18px;border-radius:var(--radius-sm);font-size:12px;font-weight:500;cursor:pointer;transition:all 0.15s;font-family:'DM Sans',sans-serif;border:none;}
+  .btn-primary{background:var(--accent);color:#fff;}
+  .btn-primary:hover{background:#9380ff;}
+  .btn-primary:disabled{opacity:0.4;cursor:not-allowed;}
+  .btn-ghost{background:var(--bg3);color:var(--text);border:1px solid var(--border2);}
+  .btn-ghost:hover{background:var(--bg4);}
+  .btn-sm{padding:5px 12px;font-size:11px;}
+  .btn-green{background:var(--green-dim);color:var(--green);border:1px solid rgba(0,230,118,0.25);}
+  .btn-red{background:var(--red-dim);color:var(--red);border:1px solid rgba(255,82,82,0.25);}
+  .loading-bar{height:2px;background:var(--bg3);border-radius:1px;overflow:hidden;margin-bottom:20px;display:none;}
+  .loading-bar.active{display:block;}
+  .loading-bar-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--blue));width:0;animation:loadprogress 2s ease-in-out infinite;}
+  @keyframes loadprogress{0%{width:0%}60%{width:75%}100%{width:92%}}
+  .spinner-inline{width:14px;height:14px;border:2px solid rgba(255,255,255,0.15);border-top-color:#fff;border-radius:50%;animation:spin 0.7s linear infinite;display:inline-block;}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .index-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:24px;}
+  .index-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:18px 20px;}
+  .index-ticker{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--muted);letter-spacing:0.1em;margin-bottom:6px;}
+  .index-price{font-family:'IBM Plex Mono',monospace;font-size:22px;font-weight:500;color:var(--text);line-height:1;}
+  .index-change{font-family:'IBM Plex Mono',monospace;font-size:12px;margin-top:6px;font-weight:500;}
+  .up{color:var(--green);}.down{color:var(--red);}.neutral{color:var(--muted);}
+  .section-label{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.1em;color:var(--muted);margin-bottom:12px;}
+  .section-gap{margin-bottom:24px;}
+  .sector-wrap{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:24px;}
+  .sector-pill{display:flex;align-items:center;gap:6px;padding:7px 14px;border-radius:999px;border:1px solid var(--border2);background:var(--bg2);color:var(--muted);font-size:12px;font-weight:500;cursor:pointer;transition:all 0.15s;font-family:'DM Sans',sans-serif;white-space:nowrap;}
+  .sector-pill:hover{border-color:var(--accent);color:var(--text);}
+  .sector-pill.active{background:var(--accent-dim);border-color:var(--accent);color:var(--text);}
+  .pill-change{font-family:'IBM Plex Mono',monospace;font-size:10px;}
+  .news-feed{display:flex;flex-direction:column;gap:6px;}
+  .news-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;transition:border-color 0.15s;}
+  .news-card:hover{border-color:var(--border2);}
+  .news-card.open{border-color:var(--accent);}
+  .news-trigger{padding:14px 16px;cursor:pointer;display:flex;align-items:flex-start;justify-content:space-between;gap:14px;}
+  .news-left{flex:1;}
+  .news-tags{display:flex;align-items:center;gap:6px;margin-bottom:6px;}
+  .tag{font-size:10px;font-weight:600;padding:2px 8px;border-radius:4px;text-transform:uppercase;letter-spacing:0.05em;}
+  .tag-src{background:var(--bg4);color:var(--muted);}
+  .tag-bull{background:var(--green-dim);color:var(--green);}
+  .tag-bear{background:var(--red-dim);color:var(--red);}
+  .tag-neutral{background:var(--bg4);color:var(--muted);}
+  .news-headline{font-size:13px;font-weight:500;color:var(--text);line-height:1.4;}
+  .news-time{font-size:11px;color:var(--muted);margin-top:4px;}
+  .news-arrow{color:var(--muted2);font-size:18px;flex-shrink:0;transition:transform 0.2s;margin-top:2px;line-height:1;}
+  .news-card.open .news-arrow{transform:rotate(180deg);color:var(--accent);}
+  .news-body{display:none;padding:0 16px 16px;font-size:13px;color:#aaa;line-height:1.7;border-top:1px solid var(--border);padding-top:14px;}
+  .news-body a{color:var(--accent);text-decoration:none;}
+  .news-card.open .news-body{display:block;}
+  .movers-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:24px;}
+  .movers-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:16px;}
+  .movers-label{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.1em;margin-bottom:14px;}
+  .movers-label.gainers{color:var(--green);}.movers-label.losers{color:var(--red);}
+  .mover-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);}
+  .mover-row:last-child{border:none;padding-bottom:0;}
+  .mover-l{display:flex;flex-direction:column;gap:2px;}
+  .mover-ticker{font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:500;color:var(--text);}
+  .mover-name{font-size:10px;color:var(--muted);}
+  .mover-pct{font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:600;}
+  .comm-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:24px;}
+  .comm-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px;}
+  .comm-name{font-size:10px;text-transform:uppercase;letter-spacing:0.1em;color:var(--muted);margin-bottom:6px;}
+  .comm-price{font-family:'IBM Plex Mono',monospace;font-size:18px;font-weight:500;}
+  .comm-change{font-family:'IBM Plex Mono',monospace;font-size:11px;margin-top:4px;}
+  .comm-note{font-size:11px;color:var(--muted);margin-top:6px;line-height:1.5;}
+  .pred-form-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:22px;margin-bottom:24px;}
+  .pred-form-card textarea{width:100%;background:var(--bg3);border:1px solid var(--border2);border-radius:var(--radius-sm);padding:12px 14px;font-size:13px;font-family:'DM Sans',sans-serif;color:var(--text);resize:vertical;min-height:100px;line-height:1.65;transition:border-color 0.15s;}
+  .pred-form-card textarea:focus{outline:none;border-color:var(--accent);}
+  .pred-form-card textarea::placeholder{color:var(--muted2);}
+  .pred-meta-row{display:flex;gap:10px;margin-top:12px;}
+  .pred-meta-row select{flex:1;background:var(--bg3);border:1px solid var(--border2);border-radius:var(--radius-sm);padding:8px 12px;font-size:12px;color:var(--text);font-family:'DM Sans',sans-serif;}
+  .pred-meta-row select:focus{outline:none;border-color:var(--accent);}
+  .pred-footer{display:flex;justify-content:space-between;align-items:center;margin-top:14px;}
+  .char-hint{font-size:11px;color:var(--muted);}
+  .pred-list{display:flex;flex-direction:column;gap:12px;}
+  .pred-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:18px 20px;}
+  .pred-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px;}
+  .pred-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .pred-badge{font-size:10px;font-weight:600;padding:3px 9px;border-radius:4px;text-transform:uppercase;letter-spacing:0.05em;}
+  .badge-pending{background:var(--amber-dim);color:var(--amber);}
+  .badge-correct{background:var(--green-dim);color:var(--green);}
+  .badge-wrong{background:var(--red-dim);color:var(--red);}
+  .badge-review{background:var(--blue-dim);color:var(--blue);}
+  .pred-dates{font-size:11px;color:var(--muted);}
+  .pred-delete{background:none;border:none;cursor:pointer;color:var(--muted2);font-size:18px;line-height:1;padding:0;transition:color 0.15s;}
+  .pred-delete:hover{color:var(--red);}
+  .pred-text{font-size:13px;color:#ccc;line-height:1.65;margin-bottom:14px;}
+  .prob-row{display:flex;align-items:center;gap:10px;margin-bottom:14px;}
+  .prob-label{font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:600;}
+  .prob-bar-wrap{flex:1;height:4px;background:var(--bg4);border-radius:2px;overflow:hidden;}
+  .prob-bar{height:100%;border-radius:2px;transition:width 0.5s;}
+  .ai-analysis{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);padding:14px;}
+  .ai-label{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.1em;color:var(--accent);margin-bottom:10px;display:flex;align-items:center;gap:6px;}
+  .ai-verdict{font-size:13px;color:var(--text);font-weight:500;margin-bottom:10px;line-height:1.5;}
+  .ai-row{font-size:12px;color:#aaa;margin-bottom:5px;line-height:1.55;}
+  .ai-row .bull-label{color:var(--green);font-weight:600;}
+  .ai-row .bear-label{color:var(--red);font-weight:600;}
+  .ai-row .watch-label{color:var(--amber);font-weight:600;}
+  .pred-actions{display:flex;gap:8px;margin-top:14px;}
+  .empty{text-align:center;padding:60px 20px;color:var(--muted);}
+  .empty-icon{font-size:40px;margin-bottom:14px;opacity:0.4;}
+  .empty p{font-size:13px;}
+  .macro-list{display:flex;flex-direction:column;gap:10px;margin-bottom:24px;}
+  .macro-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px;}
+  .macro-num{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--accent);font-weight:600;margin-bottom:5px;}
+  .macro-title{font-size:13px;font-weight:600;color:var(--text);margin-bottom:6px;}
+  .macro-body{font-size:12px;color:#aaa;line-height:1.65;}
+  .topbar-actions{display:flex;align-items:center;gap:10px;}
+  .last-upd{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--muted);}
+  select option{background:#18181c;}
+  .stat-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:24px;}
+  .stat-box{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;}
+  .stat-label{font-size:10px;text-transform:uppercase;letter-spacing:0.08em;color:var(--muted);margin-bottom:6px;}
+  .stat-val{font-family:'IBM Plex Mono',monospace;font-size:20px;font-weight:500;color:var(--text);}
+  .stat-sub{font-size:11px;color:var(--muted);margin-top:3px;}
+  .live-badge{display:inline-flex;align-items:center;gap:5px;font-size:10px;font-weight:600;color:var(--green);background:var(--green-dim);padding:3px 9px;border-radius:4px;text-transform:uppercase;letter-spacing:0.06em;}
+  .live-dot{width:5px;height:5px;border-radius:50%;background:var(--green);animation:pulse 1.5s infinite;}
+  .data-row{display:flex;justify-content:space-between;align-items:center;padding:0 0 16px;margin-bottom:16px;border-bottom:1px solid var(--border);}
+  .briefing-section{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:20px;margin-bottom:12px;}
+  .brief-section-title{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.1em;color:var(--accent);margin-bottom:12px;}
+  .brief-text{font-size:13px;color:#ccc;line-height:1.75;white-space:pre-wrap;}
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <div class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-mark">MKT<span>INTEL</span></div>
+      <div class="logo-sub">Market Intelligence</div>
+    </div>
+    <nav class="nav">
+      <button class="nav-item active" id="nav-briefing" onclick="switchPanel('briefing',this)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+        Morning Briefing
+      </button>
+      <button class="nav-item" id="nav-sectors" onclick="switchPanel('sectors',this)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 010 20M12 2a15.3 15.3 0 000 20"/></svg>
+        Sectors & News
+      </button>
+      <button class="nav-item" id="nav-movers" onclick="switchPanel('movers',this)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
+        Movers & Macro
+      </button>
+      <button class="nav-item" id="nav-predictions" onclick="switchPanel('predictions',this)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+        Predictions
+      </button>
+    </nav>
+    <div class="sidebar-footer">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <div class="status-dot" id="statusDot"></div>
+        <div class="status-text" id="statusText">Checking...</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="main">
+    <div class="topbar">
+      <div class="topbar-title" id="panelTitle">Morning Briefing</div>
+      <div class="topbar-actions">
+        <span class="last-upd" id="lastUpd"></span>
+        <span class="topbar-date" id="topDate"></span>
+      </div>
+    </div>
+    <div class="content">
+
+      <!-- BRIEFING -->
+      <div class="panel active" id="panel-briefing">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <div class="section-label" style="margin:0">live data</div>
+            <span class="live-badge"><span class="live-dot"></span>Yahoo Finance</span>
+          </div>
+          <button class="btn btn-primary" id="briefBtn" onclick="loadBriefing()">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+            Load briefing
+          </button>
+        </div>
+        <div class="loading-bar" id="briefLoading"><div class="loading-bar-fill"></div></div>
+        <div id="briefContent"><div class="empty"><div class="empty-icon">📊</div><p>Click "Load briefing" to pull live index data + AI news analysis.</p></div></div>
+      </div>
+
+      <!-- SECTORS -->
+      <div class="panel" id="panel-sectors">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <div class="section-label" style="margin:0">select sector</div>
+            <span class="live-badge"><span class="live-dot"></span>RSS feeds</span>
+          </div>
+          <button class="btn btn-primary" id="sectorBtn" onclick="loadSectorNews()">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+            Load news
+          </button>
+        </div>
+        <div class="sector-wrap" id="sectorPills"></div>
+        <div class="loading-bar" id="sectorLoading"><div class="loading-bar-fill"></div></div>
+        <div id="sectorContent"><div class="empty"><div class="empty-icon">🏭</div><p>Pick a sector and click "Load news".</p></div></div>
+      </div>
+
+      <!-- MOVERS -->
+      <div class="panel" id="panel-movers">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <div class="section-label" style="margin:0">live movers</div>
+            <span class="live-badge"><span class="live-dot"></span>Yahoo Finance</span>
+          </div>
+          <button class="btn btn-primary" id="moversBtn" onclick="loadMovers()">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+            Load movers
+          </button>
+        </div>
+        <div class="loading-bar" id="moversLoading"><div class="loading-bar-fill"></div></div>
+        <div id="moversContent"><div class="empty"><div class="empty-icon">🚀</div><p>Click "Load movers" for live gainers, losers, and macro news.</p></div></div>
+      </div>
+
+      <!-- PREDICTIONS -->
+      <div class="panel" id="panel-predictions">
+        <div class="pred-form-card">
+          <div class="section-label" style="margin-bottom:14px">write a prediction</div>
+          <textarea id="predText" maxlength="800" placeholder="e.g. I think the Fed will hold rates — inflation is still sticky and they don't have enough cover to cut. This should weigh on growth stocks…"></textarea>
+          <div class="pred-meta-row">
+            <select id="predHorizon"><option value="1">Review: tomorrow</option><option value="3">Review: in 3 days</option><option value="7" selected>Review: in 1 week</option><option value="14">Review: in 2 weeks</option><option value="30">Review: in 1 month</option></select>
+            <select id="predCategory"><option value="Equities">Equities</option><option value="Interest Rates">Interest Rates</option><option value="Commodities">Commodities</option><option value="Macro">Macro</option><option value="Sector Call">Sector Call</option><option value="Earnings">Earnings</option></select>
+          </div>
+          <div class="pred-footer">
+            <span class="char-hint" id="charHint">0 / 800</span>
+            <button class="btn btn-primary" onclick="savePrediction()">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+              Save &amp; analyze
+            </button>
+          </div>
+        </div>
+        <div id="statsRow"></div>
+        <div class="section-label">your predictions</div>
+        <div class="pred-list" id="predList"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── CORS PROXY ──────────────────────────────────────────────
+const PROXY = 'https://api.allorigins.win/get?url=';
+
+// ── SECTOR CONFIG ────────────────────────────────────────────
+const SECTORS = [
+  {key:'technology',   label:'Technology',    icon:'💻', etf:'XLK',  yf:'technology',  rss:'https://finance.yahoo.com/rss/topic/stock-market-news'},
+  {key:'financials',   label:'Financials',    icon:'🏦', etf:'XLF',  yf:'financial-services'},
+  {key:'healthcare',   label:'Healthcare',    icon:'🏥', etf:'XLV',  yf:'healthcare'},
+  {key:'energy',       label:'Energy',        icon:'⚡', etf:'XLE',  yf:'energy'},
+  {key:'consumer-disc',label:'Consumer Disc.',icon:'🛍️', etf:'XLY',  yf:'consumer-cyclical'},
+  {key:'consumer-stap',label:'Consumer Stap.',icon:'🛒', etf:'XLP',  yf:'consumer-defensive'},
+  {key:'industrials',  label:'Industrials',   icon:'🏭', etf:'XLI',  yf:'industrials'},
+  {key:'materials',    label:'Materials',     icon:'⛏️', etf:'XLB',  yf:'basic-materials'},
+  {key:'real-estate',  label:'Real Estate',   icon:'🏠', etf:'XLRE', yf:'real-estate'},
+  {key:'utilities',    label:'Utilities',     icon:'🔌', etf:'XLU',  yf:'utilities'},
+  {key:'communication',label:'Communication', icon:'📡', etf:'XLC',  yf:'communication-services'},
+];
+
+let activeSector = 'technology';
+let sectorCache = {};
+let sectorETFCache = {};
+let predictions = [];
+try { predictions = JSON.parse(localStorage.getItem('mktpred_v3') || '[]'); } catch(e) {}
+
+// ── CLAUDE API ────────────────────────────────────────────────
+async function callClaude(messages, system, useSearch=false) {
+  const body = { model:'claude-sonnet-4-20250514', max_tokens:1500, system, messages };
+  if(useSearch) body.tools = [{type:'web_search_20250305',name:'web_search'}];
+  const r = await fetch('https://api.anthropic.com/v1/messages', {
+    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)
+  });
+  const d = await r.json();
+  return d.content.filter(b=>b.type==='text').map(b=>b.text).join('\n');
+}
+
+// ── YAHOO FINANCE QUOTE (no key needed via allorigins) ────────
+async function fetchQuote(symbol) {
+  try {
+    const url = `https://query1.finance.yahoo.com/v8/finance/chart/${symbol}?interval=1d&range=1d`;
+    const r = await fetch(PROXY + encodeURIComponent(url));
+    const j = await r.json();
+    const data = JSON.parse(j.contents);
+    const meta = data.chart.result[0].meta;
+    const price = meta.regularMarketPrice;
+    const prev = meta.chartPreviousClose || meta.previousClose;
+    const change = price - prev;
+    const pct = (change/prev)*100;
+    return { symbol, price: price.toFixed(2), change: change.toFixed(2), pct: pct.toFixed(2), name: meta.longName || symbol };
+  } catch(e) { return null; }
+}
+
+// ── YAHOO FINANCE SCREENER for movers ─────────────────────────
+async function fetchMoversFromYahoo() {
+  const gainersUrl = 'https://query1.finance.yahoo.com/v1/finance/screener/predefined/saved?formatted=false&scrIds=day_gainers&count=6&start=0';
+  const losersUrl  = 'https://query1.finance.yahoo.com/v1/finance/screener/predefined/saved?formatted=false&scrIds=day_losers&count=6&start=0';
+
+  const [gR, lR] = await Promise.all([
+    fetch(PROXY + encodeURIComponent(gainersUrl)),
+    fetch(PROXY + encodeURIComponent(losersUrl))
+  ]);
+  const [gJ, lJ] = await Promise.all([gR.json(), lR.json()]);
+
+  function parseScreener(j) {
+    try {
+      const data = JSON.parse(j.contents);
+      return data.finance.result[0].quotes.map(q => ({
+        ticker: q.symbol,
+        name: (q.shortName||q.longName||q.symbol).slice(0,22),
+        price: q.regularMarketPrice?.toFixed(2)||'—',
+        pct: (q.regularMarketChangePercent>=0?'+':'') + q.regularMarketChangePercent?.toFixed(2)+'%',
+        rawPct: q.regularMarketChangePercent||0
+      }));
+    } catch(e) { return []; }
+  }
+  return { gainers: parseScreener(gJ), losers: parseScreener(lJ) };
+}
+
+// ── RSS FEED PARSER ────────────────────────────────────────────
+async function fetchRSS(feedUrl) {
+  try {
+    const r = await fetch(PROXY + encodeURIComponent(feedUrl));
+    const j = await r.json();
+    const parser = new DOMParser();
+    const xml = parser.parseFromString(j.contents, 'text/xml');
+    const items = [...xml.querySelectorAll('item')].slice(0, 12);
+    return items.map(item => ({
+      title: item.querySelector('title')?.textContent?.trim() || '',
+      desc:  item.querySelector('description')?.textContent?.replace(/<[^>]+>/g,'').trim().slice(0,300) || '',
+      link:  item.querySelector('link')?.textContent?.trim() || '',
+      pub:   item.querySelector('pubDate')?.textContent?.trim() || '',
+      source: feedUrl.includes('wsj') ? 'WSJ' : feedUrl.includes('cnbc') ? 'CNBC' : feedUrl.includes('reuters') ? 'Reuters' : feedUrl.includes('bloomberg') ? 'Bloomberg' : 'Yahoo Finance'
+    }));
+  } catch(e) { return []; }
+}
+
+// ── NEWS RSS SOURCES ───────────────────────────────────────────
+const NEWS_FEEDS = {
+  general: [
+    'https://finance.yahoo.com/rss/topstories',
+    'https://feeds.a.dj.com/rss/RSSMarketsMain.xml',
+    'https://feeds.content.dowjones.io/public/rss/mw_realtimeheadlines',
+  ],
+  technology:    ['https://finance.yahoo.com/rss/topic/earnings','https://feeds.a.dj.com/rss/RSSWSJD.xml'],
+  financials:    ['https://finance.yahoo.com/rss/topstories'],
+  healthcare:    ['https://finance.yahoo.com/rss/topstories'],
+  energy:        ['https://finance.yahoo.com/rss/topstories'],
+  'consumer-disc':['https://finance.yahoo.com/rss/topstories'],
+  'consumer-stap':['https://finance.yahoo.com/rss/topstories'],
+  industrials:   ['https://finance.yahoo.com/rss/topstories'],
+  materials:     ['https://finance.yahoo.com/rss/topstories'],
+  'real-estate': ['https://finance.yahoo.com/rss/topstories'],
+  utilities:     ['https://finance.yahoo.com/rss/topstories'],
+  communication: ['https://finance.yahoo.com/rss/topstories'],
+};
+
+function timeAgo(dateStr) {
+  if(!dateStr) return '';
+  const d = new Date(dateStr);
+  if(isNaN(d)) return '';
+  const diff = Math.floor((Date.now()-d)/1000);
+  if(diff<60) return diff+'s ago';
+  if(diff<3600) return Math.floor(diff/60)+'m ago';
+  if(diff<86400) return Math.floor(diff/3600)+'h ago';
+  return Math.floor(diff/86400)+'d ago';
+}
+
+function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+
+// ── INIT ───────────────────────────────────────────────────────
+function now12(){return new Date().toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'});}
+function setTopDate(){document.getElementById('topDate').textContent=new Date().toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'});}
+
+function checkMarketHours(){
+  const et=new Date(new Date().toLocaleString('en-US',{timeZone:'America/New_York'}));
+  const day=et.getDay(),mins=et.getHours()*60+et.getMinutes();
+  const dot=document.getElementById('statusDot'),txt=document.getElementById('statusText');
+  if(day===0||day===6){dot.className='status-dot closed';txt.textContent='Weekend — closed';return;}
+  if(mins>=570&&mins<960){dot.className='status-dot';txt.textContent='Market open';}
+  else if(mins>=240&&mins<570){dot.className='status-dot';txt.style.color='var(--amber)';txt.textContent='Pre-market';}
+  else if(mins>=960&&mins<1200){dot.className='status-dot';txt.style.color='var(--amber)';txt.textContent='After hours';}
+  else{dot.className='status-dot closed';txt.textContent='Market closed';}
+}
+
+function switchPanel(id,el){
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('panel-'+id).classList.add('active');
+  el.classList.add('active');
+  const titles={briefing:'Morning Briefing',sectors:'Sectors & News',movers:'Movers & Macro',predictions:'Predictions'};
+  document.getElementById('panelTitle').textContent=titles[id]||id;
+  if(id==='predictions') renderPredictions();
+}
+
+// ── BRIEFING ───────────────────────────────────────────────────
+async function loadBriefing() {
+  const btn=document.getElementById('briefBtn');
+  const bar=document.getElementById('briefLoading');
+  btn.disabled=true; btn.innerHTML='<span class="spinner-inline"></span> Loading...';
+  bar.classList.add('active');
+  document.getElementById('briefContent').innerHTML='<div class="empty"><div class="empty-icon">⏳</div><p>Fetching live quotes + news…</p></div>';
+
+  // Parallel: quotes + news feed
+  const [spx,ndx,dji,spyQ,news] = await Promise.all([
+    fetchQuote('^GSPC'),
+    fetchQuote('^IXIC'),
+    fetchQuote('^DJI'),
+    fetchQuote('SPY'),
+    fetchRSS('https://finance.yahoo.com/rss/topstories')
+  ]);
+
+  let html='';
+
+  // Index cards
+  html+=`<div class="index-grid">`;
+  [[spx,'S&P 500','$SPX'],[ndx,'NASDAQ','$IXIC'],[dji,'Dow Jones','$DJI']].forEach(([q,label,ticker])=>{
+    if(!q){html+=`<div class="index-card"><div class="index-ticker">${ticker}</div><div class="index-price">—</div></div>`;return;}
+    const cls=parseFloat(q.pct)>=0?'up':'down';
+    const sign=parseFloat(q.pct)>=0?'+':'';
+    html+=`<div class="index-card">
+      <div class="index-ticker">${label}</div>
+      <div class="index-price">${Number(q.price).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</div>
+      <div class="index-change ${cls}">${sign}${q.pct}% &nbsp;(${parseFloat(q.change)>=0?'+':''}${q.change})</div>
+    </div>`;
+  });
+  html+=`</div>`;
+
+  // News headlines (expandable, no AI needed for speed)
+  if(news.length){
+    html+=`<div class="section-label section-gap" style="margin-top:4px">top stories — yahoo finance</div><div class="news-feed">`;
+    news.slice(0,10).forEach((n,i)=>{
+      html+=`<div class="news-card" id="bn-${i}">
+        <div class="news-trigger" onclick="toggleCard('bn-${i}')">
+          <div class="news-left">
+            <div class="news-tags"><span class="tag tag-src">${esc(n.source)}</span><span class="news-time">${timeAgo(n.pub)}</span></div>
+            <div class="news-headline">${esc(n.title)}</div>
+          </div>
+          <div class="news-arrow">⌄</div>
+        </div>
+        <div class="news-body">${esc(n.desc)}${n.link?`<br><br><a href="${esc(n.link)}" target="_blank">Read full story →</a>`:''}</div>
+      </div>`;
+    });
+    html+=`</div>`;
+  }
+
+  document.getElementById('briefContent').innerHTML=html;
+  document.getElementById('lastUpd').textContent='Updated '+now12();
+  btn.disabled=false;
+  btn.innerHTML='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg> Refresh';
+  bar.classList.remove('active');
+}
+
+// ── SECTORS ────────────────────────────────────────────────────
+function buildSectorPills(){
+  document.getElementById('sectorPills').innerHTML=SECTORS.map(s=>{
+    const cached=sectorETFCache[s.etf];
+    const chgLabel=cached?`<span class="pill-change ${parseFloat(cached.pct)>=0?'up':'down'}">${parseFloat(cached.pct)>=0?'+':''}${cached.pct}%</span>`:'';
+    return `<button class="sector-pill ${s.key===activeSector?'active':''}" onclick="selectSector('${s.key}')">${s.icon} ${s.label}${chgLabel}</button>`;
+  }).join('');
+}
+
+function selectSector(key){
+  activeSector=key;
+  buildSectorPills();
+  if(sectorCache[key]) renderSectorNews(sectorCache[key],key);
+}
+
+async function loadSectorNews(){
+  const s=SECTORS.find(x=>x.key===activeSector);
+  if(!s) return;
+  const btn=document.getElementById('sectorBtn');
+  const bar=document.getElementById('sectorLoading');
+  btn.disabled=true; btn.innerHTML='<span class="spinner-inline"></span> Loading...';
+  bar.classList.add('active');
+  document.getElementById('sectorContent').innerHTML=`<div class="empty"><div class="empty-icon">⏳</div><p>Pulling ${s.label} news + ETF quote…</p></div>`;
+
+  // Parallel: ETF quote + RSS news (fast, no AI)
+  const feeds=NEWS_FEEDS[s.key]||NEWS_FEEDS.general;
+  const [etfQ,...newsArrays] = await Promise.all([
+    fetchQuote(s.etf),
+    ...feeds.slice(0,2).map(f=>fetchRSS(f))
+  ]);
+
+  if(etfQ) sectorETFCache[s.etf]=etfQ;
+  buildSectorPills();
+
+  // Merge + dedupe news
+  const allNews=[].concat(...newsArrays);
+  const seen=new Set();
+  const dedupedNews=allNews.filter(n=>{
+    const k=n.title.slice(0,40);
+    if(seen.has(k)) return false;
+    seen.add(k); return true;
+  }).slice(0,14);
+
+  // Filter news relevant to sector (keyword match, client-side)
+  const keywords={
+    technology:['tech','ai','software','semiconductor','chip','apple','microsoft','nvidia','google','meta','amazon','cloud','cyber'],
+    financials:['bank','finance','fed','rate','jpmorgan','goldman','morgan stanley','interest','credit','loan','insurance','berkshire'],
+    healthcare:['pharma','drug','fda','biotech','health','hospital','medicare','vaccine','clinical','pfizer','united health'],
+    energy:['oil','gas','energy','exxon','chevron','opec','crude','pipeline','renewable','solar','wind'],
+    'consumer-disc':['retail','consumer','amazon','tesla','disney','hotel','restaurant','auto','spending','luxury'],
+    'consumer-stap':['walmart','costco','food','beverage','staple','grocery','procter','coca','pepsi','consumer'],
+    industrials:['manufacturing','industrial','boeing','caterpillar','supply chain','infrastructure','defense','aerospace'],
+    materials:['mining','steel','copper','aluminum','chemical','materials','gold','commodity'],
+    'real-estate':['real estate','reit','housing','property','rent','mortgage','commercial','residential'],
+    utilities:['utility','electric','power','grid','water','natural gas','duke','nextera'],
+    communication:['media','telecom','netflix','alphabet','meta','verizon','at&t','streaming','advertising'],
+  };
+  const kws=(keywords[s.key]||[]).map(k=>k.toLowerCase());
+  const relevant=kws.length ? dedupedNews.filter(n=>{
+    const txt=(n.title+' '+n.desc).toLowerCase();
+    return kws.some(k=>txt.includes(k));
+  }) : dedupedNews;
+  const finalNews=(relevant.length>=4?relevant:dedupedNews).slice(0,10);
+
+  sectorCache[s.key]={etf:etfQ,news:finalNews,label:s.label,icon:s.icon};
+  renderSectorNews(sectorCache[s.key],s.key);
+  document.getElementById('lastUpd').textContent='Updated '+now12();
+  btn.disabled=false;
+  btn.innerHTML='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg> Refresh';
+  bar.classList.remove('active');
+}
+
+function renderSectorNews(data, key) {
+  const etf=data.etf;
+  const pctNum=etf?parseFloat(etf.pct):null;
+  const cls=pctNum!==null?(pctNum>=0?'up':'down'):'neutral';
+  const sign=pctNum!==null&&pctNum>=0?'+':'';
+  const s=SECTORS.find(x=>x.key===key)||{icon:'',label:data.label||'Sector',etf:''};
+
+  let html=`<div class="data-row">
+    <div style="display:flex;align-items:center;gap:10px">
+      <span style="font-size:20px">${s.icon}</span>
+      <div>
+        <div style="font-size:15px;font-weight:600;color:var(--text)">${esc(s.label)}</div>
+        ${etf?`<div style="font-size:11px;color:var(--muted)">ETF: ${s.etf} · $${etf.price}</div>`:''}
+      </div>
+    </div>
+    ${etf?`<div style="text-align:right">
+      <div class="index-change ${cls}" style="font-size:16px">${sign}${etf.pct}%</div>
+      <div style="font-size:11px;color:var(--muted)">${sign}${etf.change} today</div>
+    </div>`:''}
+  </div>`;
+
+  if(!data.news||!data.news.length){
+    html+='<div class="empty"><div class="empty-icon">📰</div><p>No sector-specific headlines found right now.</p></div>';
+  } else {
+    html+=`<div class="section-label">latest headlines (${data.news.length})</div><div class="news-feed">`;
+    data.news.forEach((n,i)=>{
+      html+=`<div class="news-card" id="sn-${i}">
+        <div class="news-trigger" onclick="toggleCard('sn-${i}')">
+          <div class="news-left">
+            <div class="news-tags"><span class="tag tag-src">${esc(n.source)}</span><span class="news-time">${timeAgo(n.pub)}</span></div>
+            <div class="news-headline">${esc(n.title)}</div>
+          </div>
+          <div class="news-arrow">⌄</div>
+        </div>
+        <div class="news-body">${esc(n.desc)}${n.link?`<br><br><a href="${esc(n.link)}" target="_blank">Read full story →</a>`:''}</div>
+      </div>`;
+    });
+    html+=`</div>`;
+  }
+  document.getElementById('sectorContent').innerHTML=html;
+}
+
+// ── MOVERS ─────────────────────────────────────────────────────
+async function loadMovers(){
+  const btn=document.getElementById('moversBtn');
+  const bar=document.getElementById('moversLoading');
+  btn.disabled=true; btn.innerHTML='<span class="spinner-inline"></span> Loading...';
+  bar.classList.add('active');
+  document.getElementById('moversContent').innerHTML='<div class="empty"><div class="empty-icon">⏳</div><p>Fetching live movers from Yahoo Finance…</p></div>';
+
+  const [movers, macroNews, commGold, commOil] = await Promise.all([
+    fetchMoversFromYahoo(),
+    fetchRSS('https://finance.yahoo.com/rss/topstories'),
+    fetchQuote('GC=F'),
+    fetchQuote('CL=F'),
+  ]);
+
+  let html='';
+
+  // Gainers + Losers
+  html+=`<div class="section-label section-gap">top movers — live from yahoo finance</div><div class="movers-grid">`;
+  html+=`<div class="movers-card"><div class="movers-label gainers">✅ Gainers</div>`;
+  (movers.gainers||[]).slice(0,5).forEach(g=>{
+    html+=`<div class="mover-row"><div class="mover-l"><div class="mover-ticker">${esc(g.ticker)}</div><div class="mover-name">${esc(g.name)}</div></div><div>
+      <div class="mover-pct up">${esc(g.pct)}</div>
+      <div style="font-size:10px;color:var(--muted);text-align:right">$${esc(g.price)}</div>
+    </div></div>`;
+  });
+  if(!movers.gainers?.length) html+=`<div style="color:var(--muted);font-size:12px;padding:8px 0">No data</div>`;
+  html+=`</div>`;
+
+  html+=`<div class="movers-card"><div class="movers-label losers">❌ Losers</div>`;
+  (movers.losers||[]).slice(0,5).forEach(l=>{
+    html+=`<div class="mover-row"><div class="mover-l"><div class="mover-ticker">${esc(l.ticker)}</div><div class="mover-name">${esc(l.name)}</div></div><div>
+      <div class="mover-pct down">${esc(l.pct)}</div>
+      <div style="font-size:10px;color:var(--muted);text-align:right">$${esc(l.price)}</div>
+    </div></div>`;
+  });
+  if(!movers.losers?.length) html+=`<div style="color:var(--muted);font-size:12px;padding:8px 0">No data</div>`;
+  html+=`</div></div>`;
+
+  // Commodities
+  html+=`<div class="section-label section-gap">commodities — live</div><div class="comm-grid">`;
+  [commGold,commOil].forEach((c,i)=>{
+    if(!c){html+=`<div class="comm-card"><div class="comm-name">${i===0?'Gold':'Oil (WTI)'}</div><div class="comm-price">—</div></div>`;return;}
+    const cls=parseFloat(c.pct)>=0?'up':'down';
+    const sign=parseFloat(c.pct)>=0?'+':'';
+    html+=`<div class="comm-card">
+      <div class="comm-name">${i===0?'Gold (GC=F)':'Oil WTI (CL=F)'}</div>
+      <div class="comm-price">$${Number(c.price).toLocaleString('en-US',{minimumFractionDigits:2})}</div>
+      <div class="comm-change ${cls}">${sign}${c.pct}% today</div>
+    </div>`;
+  });
+  html+=`</div>`;
+
+  // Macro news from RSS
+  if(macroNews.length){
+    html+=`<div class="section-label section-gap">macro news — yahoo finance</div><div class="news-feed">`;
+    macroNews.slice(0,8).forEach((n,i)=>{
+      html+=`<div class="news-card" id="mn-${i}">
+        <div class="news-trigger" onclick="toggleCard('mn-${i}')">
+          <div class="news-left">
+            <div class="news-tags"><span class="tag tag-src">${esc(n.source)}</span><span class="news-time">${timeAgo(n.pub)}</span></div>
+            <div class="news-headline">${esc(n.title)}</div>
+          </div>
+          <div class="news-arrow">⌄</div>
+        </div>
+        <div class="news-body">${esc(n.desc)}${n.link?`<br><br><a href="${esc(n.link)}" target="_blank">Read full story →</a>`:''}</div>
+      </div>`;
+    });
+    html+=`</div>`;
+  }
+
+  document.getElementById('moversContent').innerHTML=html;
+  document.getElementById('lastUpd').textContent='Updated '+now12();
+  btn.disabled=false;
+  btn.innerHTML='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg> Refresh';
+  bar.classList.remove('active');
+}
+
+function toggleCard(id){document.getElementById(id)?.classList.toggle('open');}
+
+// ── PREDICTIONS ────────────────────────────────────────────────
+const PRED_SYSTEM=`You are a financial analyst. Analyze this market prediction based on current conditions. Return ONLY raw JSON (no markdown):
+{"probability":65,"verdict":"one sentence assessment","supporting":["factor 1","factor 2","factor 3"],"risks":["risk 1","risk 2"],"watchMetric":"one specific data point to monitor"}`;
+
+document.getElementById('predText').addEventListener('input',function(){
+  document.getElementById('charHint').textContent=this.value.length+' / 800';
+});
+
+function savePredictions(){try{localStorage.setItem('mktpred_v3',JSON.stringify(predictions));}catch(e){}}
+
+async function savePrediction(){
+  const text=document.getElementById('predText').value.trim();
+  if(!text)return;
+  const horizon=parseInt(document.getElementById('predHorizon').value);
+  const category=document.getElementById('predCategory').value;
+  const now=new Date();
+  const rev=new Date(now); rev.setDate(rev.getDate()+horizon);
+  const pred={id:Date.now(),text,category,horizon,createdAt:now.toISOString(),reviewAt:rev.toISOString(),status:'pending',probability:null,analysis:null};
+  predictions.unshift(pred);
+  savePredictions();
+  document.getElementById('predText').value='';
+  document.getElementById('charHint').textContent='0 / 800';
+  renderPredictions();
+  try {
+    const raw=await callClaude([{role:'user',content:`Date: ${now.toLocaleDateString()}\nPrediction: "${text}"\nCategory: ${category}\nHorizon: ${horizon} days\nReturn JSON analysis.`}], PRED_SYSTEM, true);
+    let clean=raw.replace(/```json/gi,'').replace(/```/g,'').trim();
+    const fb=clean.indexOf('{'),lb=clean.lastIndexOf('}');
+    if(fb>=0&&lb>fb)clean=clean.slice(fb,lb+1);
+    let analysis; try{analysis=JSON.parse(clean);}catch(e){analysis={probability:50,verdict:'Analysis unavailable.',supporting:[],risks:[],watchMetric:''};}
+    const idx=predictions.findIndex(p=>p.id===pred.id);
+    if(idx>=0){predictions[idx].probability=analysis.probability;predictions[idx].analysis=analysis;savePredictions();renderPredictions();}
+  } catch(e){}
+}
+
+function resolvePred(id,outcome){
+  const idx=predictions.findIndex(p=>p.id===id);
+  if(idx>=0){predictions[idx].status=outcome;savePredictions();renderPredictions();}
+}
+
+function deletePred(id){
+  predictions=predictions.filter(p=>p.id!==id);
+  savePredictions();renderPredictions();
+}
+
+function renderPredictions(){
+  const total=predictions.length,correct=predictions.filter(p=>p.status==='correct').length,wrong=predictions.filter(p=>p.status==='wrong').length,pending=predictions.filter(p=>p.status==='pending').length;
+  const pct=correct+wrong>0?Math.round(correct/(correct+wrong)*100):null;
+  document.getElementById('statsRow').innerHTML=total?`<div class="stat-row">
+    <div class="stat-box"><div class="stat-label">Total</div><div class="stat-val">${total}</div></div>
+    <div class="stat-box"><div class="stat-label">Correct</div><div class="stat-val" style="color:var(--green)">${correct}</div></div>
+    <div class="stat-box"><div class="stat-label">Wrong</div><div class="stat-val" style="color:var(--red)">${wrong}</div></div>
+    <div class="stat-box"><div class="stat-label">Hit Rate</div><div class="stat-val">${pct!==null?pct+'%':'—'}</div><div class="stat-sub">${pending} pending</div></div>
+  </div>`:'';
+  const list=document.getElementById('predList');
+  if(!predictions.length){list.innerHTML='<div class="empty"><div class="empty-icon">🧠</div><p>No predictions yet.</p></div>';return;}
+  list.innerHTML=predictions.map(p=>{
+    const created=new Date(p.createdAt).toLocaleDateString('en-US',{month:'short',day:'numeric'});
+    const review=new Date(p.reviewAt).toLocaleDateString('en-US',{month:'short',day:'numeric'});
+    const overdue=new Date()>new Date(p.reviewAt)&&p.status==='pending';
+    const badgeCls=p.status==='correct'?'badge-correct':p.status==='wrong'?'badge-wrong':overdue?'badge-review':'badge-pending';
+    const badgeTxt=p.status==='correct'?'Correct ✓':p.status==='wrong'?'Wrong ✗':overdue?'Review Now':'Pending';
+    let probColor='var(--muted)';
+    if(p.probability!==null){probColor=p.probability>=60?'var(--green)':p.probability>=40?'var(--amber)':'var(--red)';}
+    return `<div class="pred-card">
+      <div class="pred-header">
+        <div class="pred-meta"><span class="pred-badge ${badgeCls}">${badgeTxt}</span><span class="pred-dates">${p.category} · saved ${created} · review ${review}</span></div>
+        <button class="pred-delete" onclick="deletePred(${p.id})">×</button>
+      </div>
+      <div class="pred-text">${esc(p.text)}</div>
+      ${p.probability!==null?`<div class="prob-row"><span class="prob-label" style="color:${probColor}">${p.probability}% likely</span><div class="prob-bar-wrap"><div class="prob-bar" style="width:${p.probability}%;background:${probColor}"></div></div></div>`:`<div class="prob-row"><span class="spinner-inline"></span><span style="margin-left:8px;font-size:12px;color:var(--muted)">Analyzing…</span></div>`}
+      ${p.analysis&&p.analysis.verdict?`<div class="ai-analysis">
+        <div class="ai-label">✦ AI Analysis</div>
+        <div class="ai-verdict">${esc(p.analysis.verdict)}</div>
+        ${(p.analysis.supporting||[]).length?`<div class="ai-row"><span class="bull-label">Supporting: </span>${esc(p.analysis.supporting.join(' · '))}</div>`:''}
+        ${(p.analysis.risks||[]).length?`<div class="ai-row"><span class="bear-label">Risks: </span>${esc(p.analysis.risks.join(' · '))}</div>`:''}
+        ${p.analysis.watchMetric?`<div class="ai-row"><span class="watch-label">Watch: </span>${esc(p.analysis.watchMetric)}</div>`:''}
+      </div>`:''}
+      ${p.status==='pending'?`<div class="pred-actions"><button class="btn btn-green btn-sm" onclick="resolvePred(${p.id},'correct')">✓ Got it right</button><button class="btn btn-red btn-sm" onclick="resolvePred(${p.id},'wrong')">✗ Got it wrong</button></div>`:''}
+    </div>`;
+  }).join('');
+}
+
+// ── BOOT ───────────────────────────────────────────────────────
+checkMarketHours();
+setTopDate();
+buildSectorPills();
+renderPredictions();
+setInterval(checkMarketHours,60000);
+</script>
+</body>
+</html>
